@@ -1,0 +1,28 @@
+# Build output
+*.exe
+*.exe.prev*
+*.build.exe
+*.pdb
+
+# Runtime data and secrets — do not commit
+accounts.json
+accounts.json.bak
+config.json
+config.json.bak
+traffic-stats.json
+access-history.json
+request-counts.json
+clash-sub.json
+share-links.txt
+access.log
+error.log
+*.log
+*.pid
+*.bak
+backups/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/

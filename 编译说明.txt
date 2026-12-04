@@ -1,0 +1,31 @@
+# 编译说明（V2Ray 管理）
+
+这是管理程序的完整源码，可用本机自带的 csc.exe 重新编译出同样功能的 V2RayManager.exe。
+
+## 源码文件
+
+- V2RayManager.cs  主窗口：启动/停止、账号、线路、分享、流量、在线、访问记录、请求次数、开机自启动开关
+- Autostart.cs  登录自启动的注册表读写和 start-on-login.vbs 生成
+- ClashShare.cs  Clash Meta YAML、局域网订阅服务、分享链接
+- TrafficStats.cs  流量统计（对接 Xray Stats API）
+- AccessMonitor.cs  访问记录与在线状态（读 access.log，只记域名/IP）
+- RequestCounts.cs  按目标累计请求次数（单独保存 request-counts.json）
+- V2RayManager.ico  窗口图标
+- QRCoder.dll  二维码库（MIT，见 LICENSE-QRCoder.txt）
+- start-on-login.vbs  登录后启动 Xray、订阅服务和管理窗口（程序勾选自启动时会按安装目录再写一遍）
+- compile.bat  一键编译脚本
+
+## 如何编译
+
+1. 打开「命令提示符」（不要用会改写 / 参数的 Git Bash）。
+2. 进入本仓库（或源码）目录，例如：
+
+   cd /d C:\path\to\Xray
+
+3. 运行：
+
+   compile.bat
+
+4. 成功后会生成 V2RayManager.build.exe。先关掉正在运行的管理窗口和后台订阅进程，再把它复制到安装目录并命名为 V2RayManager.exe（与 xray.exe、config.json 放在同一文件夹）。
+
+窗口默认约为 1280×760，可拖拽调整大小；账号管理和线路管理在左侧并排，右侧是流量、访问和请求次数页签。
