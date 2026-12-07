@@ -50,7 +50,7 @@ Windows 桌面程序，用来在本机运行 [Xray-core](https://github.com/XTLS
 
 仓库新增 `panel/` 目录：用 Web 界面管理多台**海外 VPS** 上的 Xray 节点（SSH 自动部署、账号同步、统一订阅）。
 
-- 公网节点默认使用 **VLESS + Reality + Vision**
+- 公网节点可多选协议（默认 **VLESS + Reality + Vision**，另支持 Trojan Reality/TLS、Hysteria2、VLESS WS/gRPC+TLS）
 - 外网用户流量直连各 VPS，**不经过**家里的 Windows 中转
 - 本仓库根目录的 Windows 程序仍用于**局域网**场景，两者可同时使用
 

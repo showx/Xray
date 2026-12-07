@@ -4,15 +4,16 @@
 <h1>{{ node.name }}</h1>
 <p>
   <span class="badge {{ node.status }}">{{ node.status }}</span>
-  <span class="muted">{{ node.host }}:{{ node.public_port }}</span>
+  <span class="muted">{{ node.host }}</span>
 </p>
+<p class="hint">已启用：{% for lab in node.protocol_labels %}{{ lab }}{% if not loop.last %}；{% endif %}{% else %}无{% endfor %}</p>
 {% if node.last_error %}<div class="flash error">{{ node.last_error }}</div>{% endif %}
 
 <div class="row" style="margin:12px 0">
   <form method="post" action="/nodes/{{ node.id }}/provision"><button type="submit">自动部署 / 重装配置</button></form>
   <form method="post" action="/nodes/{{ node.id }}/sync"><button class="secondary" type="submit">同步账号</button></form>
   <form method="post" action="/nodes/{{ node.id }}/check"><button class="secondary" type="submit">在线检测</button></form>
-  <form method="post" action="/nodes/{{ node.id }}/delete" onsubmit="return confirm('确定删除该节点记录？远端 Xray 不会自动卸载。')">
+  <form method="post" action="/nodes/{{ node.id }}/delete" onsubmit="return confirm('确定删除该节点记录？远端服务不会自动卸载。')">
     <button class="danger" type="submit">删除记录</button>
   </form>
 </div>
@@ -32,19 +33,59 @@
           <option value="key" {% if node.auth_type == 'key' %}selected{% endif %}>私钥 PEM</option>
         </select>
       </div>
-      <div><label>公网端口</label><input name="public_port" type="number" value="{{ node.public_port }}" /></div>
-      <div><label>SNI</label><input name="sni" value="{{ node.sni }}" /></div>
-      <div><label>dest</label><input name="dest" value="{{ node.dest }}" /></div>
+      <div><label>Reality SNI</label><input name="sni" value="{{ node.sni }}" /></div>
+      <div><label>Reality dest</label><input name="dest" value="{{ node.dest }}" /></div>
       <div>
-        <label>启用</label>
+        <label>启用节点</label>
         <select name="enabled">
           <option value="1" {% if node.enabled %}selected{% endif %}>是</option>
           <option value="" {% if not node.enabled %}selected{% endif %}>否</option>
         </select>
       </div>
     </div>
+
+    <h3>启用协议</h3>
+    {% for p in all_protocols %}
+    <label style="display:flex;gap:10px;align-items:flex-start;margin:8px 0">
+      <input type="checkbox" name="protocols" value="{{ p.id }}" {% if node.protocol_flags[p.id] %}checked{% endif %} style="width:auto;margin-top:4px" />
+      <span><b>{{ p.label }}</b><br/><span class="muted">{{ p.hint }}</span></span>
+    </label>
+    {% endfor %}
+
+    <h3>端口与路径</h3>
+    <div class="form-grid">
+      <div><label>VLESS Reality</label><input name="public_port" type="number" value="{{ node.public_port }}" /></div>
+      <div><label>Trojan Reality</label><input name="port_trojan_reality" type="number" value="{{ node.port_trojan_reality }}" /></div>
+      <div><label>Trojan TLS</label><input name="port_trojan_tls" type="number" value="{{ node.port_trojan_tls }}" /></div>
+      <div><label>Hysteria2</label><input name="port_hysteria2" type="number" value="{{ node.port_hysteria2 }}" /></div>
+      <div><label>VLESS WS+TLS</label><input name="port_vless_ws_tls" type="number" value="{{ node.port_vless_ws_tls }}" /></div>
+      <div><label>VLESS gRPC+TLS</label><input name="port_vless_grpc_tls" type="number" value="{{ node.port_vless_grpc_tls }}" /></div>
+      <div><label>WS path</label><input name="ws_path" value="{{ node.ws_path }}" /></div>
+      <div><label>gRPC serviceName</label><input name="grpc_service_name" value="{{ node.grpc_service_name }}" /></div>
+      <div><label>Hysteria2 密码（留空保留原值/自动生成）</label><input name="hysteria2_password" value="" placeholder="{{ node.hysteria2_password and '已设置' or '未设置' }}" /></div>
+    </div>
+
+    <h3>TLS</h3>
+    <div class="form-grid">
+      <div><label>TLS 域名</label><input name="tls_domain" value="{{ node.tls_domain }}" /></div>
+      <div>
+        <label>证书来源</label>
+        <select name="tls_cert_mode">
+          <option value="paste" {% if node.tls_cert_mode == 'paste' %}selected{% endif %}>粘贴 PEM</option>
+          <option value="path" {% if node.tls_cert_mode == 'path' %}selected{% endif %}>VPS 已有文件</option>
+        </select>
+      </div>
+      <div><label>VPS 证书路径</label><input name="tls_cert_path" value="{{ node.tls_cert_path }}" /></div>
+      <div><label>VPS 私钥路径</label><input name="tls_key_path" value="{{ node.tls_key_path }}" /></div>
+    </div>
+    <p class="muted">证书状态：{% if node.has_tls_cert %}已配置{% else %}未配置{% endif %}</p>
+    <label>证书 PEM（留空不修改）</label>
+    <textarea name="tls_cert_pem"></textarea>
+    <label>私钥 PEM（留空不修改）</label>
+    <textarea name="tls_key_pem"></textarea>
+
     <label>SSH 密码或私钥（留空表示不修改）</label>
-    <textarea name="ssh_secret" placeholder="留空则保留原密钥"></textarea>
+    <textarea name="ssh_secret"></textarea>
     <div class="row" style="margin-top:12px"><button type="submit">保存</button></div>
   </form>
 </div>
@@ -59,11 +100,20 @@ dest: {{ node.dest }}</div>
 </div>
 {% endif %}
 
+{% if node.hysteria2_password %}
+<div class="card">
+  <h2>Hysteria2</h2>
+  <div class="code">password: {{ node.hysteria2_password }}
+port: {{ node.port_hysteria2 }}</div>
+  <p class="hint">部分运营商会限速或封锁 UDP，Hysteria2 更适合当补充线路，不要当作唯一入口。</p>
+</div>
+{% endif %}
+
 {% if links %}
 <div class="card">
-  <h2>本节点分享链接</h2>
+  <h2>分享链接（按协议分行）</h2>
   {% for item in links %}
-    <p class="muted">{{ item.user }}</p>
+    <p class="muted">{{ item.user }} · {{ item.protocol }}</p>
     <div class="code">{{ item.link }}</div>
   {% endfor %}
 </div>

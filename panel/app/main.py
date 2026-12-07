@@ -23,15 +23,15 @@ from .auth import (
 )
 from .db import init_db
 from .paths import STATIC_DIR, TEMPLATES_DIR, ensure_data_dir
+from .protocols import ALL_PROTOCOLS, validate_node_protocols
 from .settings_store import ensure_panel_defaults, ensure_subscription_token, get_setting, set_setting
 from .ssh_provision import check_node_online, provision_node, sync_users_to_all_ready_nodes, sync_users_to_node
-from .subscription import build_clash_meta, build_v2rayn_subscription, build_vless_link
+from .subscription import build_clash_meta, build_v2rayn_subscription, list_node_share_links
 
 ensure_data_dir()
 init_db()
 ensure_panel_defaults()
 
-# Session secret persisted locally; never commit data/
 _secret_file = Path(__file__).resolve().parent.parent / "data" / "session.secret"
 if _secret_file.exists():
     SESSION_SECRET = _secret_file.read_text(encoding="utf-8").strip()
@@ -66,9 +66,14 @@ def _base_ctx(request: Request, **extra):
         "panel_title": get_setting("panel_title", "Xray 集群面板"),
         "sub_token": token,
         "public_base": str(request.base_url).rstrip("/"),
+        "all_protocols": ALL_PROTOCOLS,
     }
     ctx.update(extra)
     return ctx
+
+
+def _form_protocols(form) -> list[str]:
+    return [v for v in form.getlist("protocols") if v]
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -80,12 +85,16 @@ async def home(request: Request):
     nodes = models.list_nodes()
     users = models.list_users()
     ready = sum(1 for n in nodes if n.get("status") == "ready")
-    return templates.TemplateResponse(request, "dashboard.html", _base_ctx(
+    return templates.TemplateResponse(
+        request,
+        "dashboard.html",
+        _base_ctx(
             request,
             nodes=nodes,
             users=users,
             stats={"nodes": len(nodes), "ready": ready, "users": len(users)},
-        ))
+        ),
+    )
 
 
 @app.get("/setup", response_class=HTMLResponse)
@@ -143,8 +152,6 @@ async def logout(request: Request):
     return RedirectResponse("/login", status_code=303)
 
 
-# ---- users ----
-
 @app.get("/users", response_class=HTMLResponse)
 async def users_page(request: Request, user: str = Depends(require_login_dep)):
     return templates.TemplateResponse(request, "users.html", _base_ctx(request, users=models.list_users()))
@@ -193,11 +200,11 @@ async def users_delete(request: Request, user_id: int, user: str = Depends(requi
     return RedirectResponse("/users", status_code=303)
 
 
-# ---- nodes ----
-
 @app.get("/nodes", response_class=HTMLResponse)
 async def nodes_page(request: Request, user: str = Depends(require_login_dep)):
-    return templates.TemplateResponse(request, "nodes.html", _base_ctx(request, nodes=models.list_nodes()))
+    return templates.TemplateResponse(
+        request, "nodes.html", _base_ctx(request, nodes=models.list_nodes())
+    )
 
 
 @app.get("/nodes/{node_id}", response_class=HTMLResponse)
@@ -206,76 +213,106 @@ async def node_detail(request: Request, node_id: int, user: str = Depends(requir
     if not node:
         raise HTTPException(404, "节点不存在")
     logs = models.list_node_logs(node_id)
-    links = []
-    if node.get("status") == "ready" and node.get("public_key"):
-        for u in models.enabled_users():
-            links.append({"user": u["name"], "link": build_vless_link(u, node)})
-    return templates.TemplateResponse(request, "node_detail.html", _base_ctx(request, node=node, logs=logs, links=links))
+    links = list_node_share_links(node, models.enabled_users()) if node.get("status") == "ready" else []
+    return templates.TemplateResponse(
+        request,
+        "node_detail.html",
+        _base_ctx(request, node=node, logs=logs, links=links),
+    )
 
 
 @app.post("/nodes/create")
-async def nodes_create(
-    request: Request,
-    name: str = Form(...),
-    host: str = Form(...),
-    ssh_port: int = Form(22),
-    ssh_user: str = Form("root"),
-    auth_type: str = Form("password"),
-    ssh_secret: str = Form(""),
-    public_port: int = Form(443),
-    sni: str = Form("www.microsoft.com"),
-    dest: str = Form("www.microsoft.com:443"),
-    user: str = Depends(require_login_dep),
-):
-    if not ssh_secret.strip():
+async def nodes_create(request: Request, user: str = Depends(require_login_dep)):
+    form = await request.form()
+    if not str(form.get("ssh_secret") or "").strip():
         _flash(request, "请填写 SSH 密码或私钥", "error")
         return RedirectResponse("/nodes", status_code=303)
-    nid = models.create_node(
-        name=name,
-        host=host,
-        ssh_port=ssh_port,
-        ssh_user=ssh_user,
-        auth_type=auth_type,
-        ssh_secret=ssh_secret,
-        public_port=public_port,
-        sni=sni,
-        dest=dest,
-    )
-    _flash(request, f"节点已添加（#{nid}），可点击「自动部署」", "ok")
+    protocols = _form_protocols(form)
+    if not protocols:
+        _flash(request, "请至少选择一种协议", "error")
+        return RedirectResponse("/nodes", status_code=303)
+    try:
+        nid = models.create_node(
+            name=str(form.get("name") or ""),
+            host=str(form.get("host") or ""),
+            ssh_port=int(form.get("ssh_port") or 22),
+            ssh_user=str(form.get("ssh_user") or "root"),
+            auth_type=str(form.get("auth_type") or "password"),
+            ssh_secret=str(form.get("ssh_secret") or ""),
+            public_port=int(form.get("public_port") or 443),
+            sni=str(form.get("sni") or "www.microsoft.com"),
+            dest=str(form.get("dest") or "www.microsoft.com:443"),
+            protocols=protocols,
+            port_trojan_reality=int(form.get("port_trojan_reality") or 8443),
+            port_trojan_tls=int(form.get("port_trojan_tls") or 9443),
+            port_hysteria2=int(form.get("port_hysteria2") or 5678),
+            port_vless_ws_tls=int(form.get("port_vless_ws_tls") or 2083),
+            port_vless_grpc_tls=int(form.get("port_vless_grpc_tls") or 2053),
+            tls_domain=str(form.get("tls_domain") or ""),
+            tls_cert_mode=str(form.get("tls_cert_mode") or "paste"),
+            tls_cert_pem=str(form.get("tls_cert_pem") or ""),
+            tls_key_pem=str(form.get("tls_key_pem") or ""),
+            tls_cert_path=str(form.get("tls_cert_path") or "/usr/local/etc/xray/cert.pem"),
+            tls_key_path=str(form.get("tls_key_path") or "/usr/local/etc/xray/key.pem"),
+            ws_path=str(form.get("ws_path") or "/ws"),
+            grpc_service_name=str(form.get("grpc_service_name") or "grpc"),
+            hysteria2_password=str(form.get("hysteria2_password") or ""),
+        )
+        node = models.get_node(nid, include_secret=True)
+        errs = validate_node_protocols(node, include_secret=True)
+        msg = f"节点已添加（#{nid}），可点击「自动部署」"
+        if errs:
+            msg += "。注意：" + "；".join(errs) + "（部署前需补齐）"
+            _flash(request, msg, "error")
+        else:
+            _flash(request, msg, "ok")
+    except Exception as exc:
+        _flash(request, f"添加失败: {exc}", "error")
     return RedirectResponse("/nodes", status_code=303)
 
 
 @app.post("/nodes/{node_id}/update")
-async def nodes_update(
-    request: Request,
-    node_id: int,
-    name: str = Form(...),
-    host: str = Form(...),
-    ssh_port: int = Form(22),
-    ssh_user: str = Form("root"),
-    auth_type: str = Form("password"),
-    ssh_secret: str = Form(""),
-    public_port: int = Form(443),
-    sni: str = Form("www.microsoft.com"),
-    dest: str = Form("www.microsoft.com:443"),
-    enabled: Optional[str] = Form(None),
-    user: str = Depends(require_login_dep),
-):
+async def nodes_update(request: Request, node_id: int, user: str = Depends(require_login_dep)):
+    form = await request.form()
+    protocols = _form_protocols(form)
+    if not protocols:
+        _flash(request, "请至少选择一种协议", "error")
+        return RedirectResponse(f"/nodes/{node_id}", status_code=303)
     try:
         models.update_node(
             node_id,
-            name=name,
-            host=host,
-            ssh_port=ssh_port,
-            ssh_user=ssh_user,
-            auth_type=auth_type,
-            ssh_secret=ssh_secret.strip() or None,
-            public_port=public_port,
-            sni=sni,
-            dest=dest,
-            enabled=bool(enabled),
+            name=str(form.get("name") or ""),
+            host=str(form.get("host") or ""),
+            ssh_port=int(form.get("ssh_port") or 22),
+            ssh_user=str(form.get("ssh_user") or "root"),
+            auth_type=str(form.get("auth_type") or "password"),
+            ssh_secret=str(form.get("ssh_secret") or "").strip() or None,
+            public_port=int(form.get("public_port") or 443),
+            sni=str(form.get("sni") or "www.microsoft.com"),
+            dest=str(form.get("dest") or "www.microsoft.com:443"),
+            enabled=bool(form.get("enabled")),
+            protocols=protocols,
+            port_trojan_reality=int(form.get("port_trojan_reality") or 8443),
+            port_trojan_tls=int(form.get("port_trojan_tls") or 9443),
+            port_hysteria2=int(form.get("port_hysteria2") or 5678),
+            port_vless_ws_tls=int(form.get("port_vless_ws_tls") or 2083),
+            port_vless_grpc_tls=int(form.get("port_vless_grpc_tls") or 2053),
+            tls_domain=str(form.get("tls_domain") or ""),
+            tls_cert_mode=str(form.get("tls_cert_mode") or "paste"),
+            tls_cert_pem=str(form.get("tls_cert_pem") or "") or None,
+            tls_key_pem=str(form.get("tls_key_pem") or "") or None,
+            tls_cert_path=str(form.get("tls_cert_path") or "/usr/local/etc/xray/cert.pem"),
+            tls_key_path=str(form.get("tls_key_path") or "/usr/local/etc/xray/key.pem"),
+            ws_path=str(form.get("ws_path") or "/ws"),
+            grpc_service_name=str(form.get("grpc_service_name") or "grpc"),
+            hysteria2_password=str(form.get("hysteria2_password") or "") or None,
         )
-        _flash(request, "节点已更新", "ok")
+        node = models.get_node(node_id, include_secret=True)
+        errs = validate_node_protocols(node, include_secret=True)
+        if errs:
+            _flash(request, "节点已更新，但部署前还需：" + "；".join(errs), "error")
+        else:
+            _flash(request, "节点已更新", "ok")
     except Exception as exc:
         _flash(request, f"更新失败: {exc}", "error")
     return RedirectResponse(f"/nodes/{node_id}", status_code=303)
@@ -284,7 +321,7 @@ async def nodes_update(
 @app.post("/nodes/{node_id}/delete")
 async def nodes_delete(request: Request, node_id: int, user: str = Depends(require_login_dep)):
     models.delete_node(node_id)
-    _flash(request, "节点已删除（不会自动卸载远端 Xray）", "ok")
+    _flash(request, "节点已删除（不会自动卸载远端服务）", "ok")
     return RedirectResponse("/nodes", status_code=303)
 
 
@@ -314,7 +351,8 @@ async def nodes_check(request: Request, node_id: int, user: str = Depends(requir
     if result.get("ok"):
         _flash(
             request,
-            f"检测完成：TCP={'开' if result.get('tcp_open') else '关'}，SSH={'通' if result.get('ssh_ok') else '不通'}，服务={result.get('service') or '未知'}",
+            f"检测完成：TCP={'开' if result.get('tcp_open') else '关'}，SSH={'通' if result.get('ssh_ok') else '不通'}，"
+            f"Xray={result.get('service') or '未知'}，Hysteria2={result.get('hysteria') or '未知'}",
             "ok",
         )
     else:
@@ -322,15 +360,17 @@ async def nodes_check(request: Request, node_id: int, user: str = Depends(requir
     return RedirectResponse(f"/nodes/{node_id}", status_code=303)
 
 
-# ---- settings / subscription admin ----
-
 @app.get("/settings", response_class=HTMLResponse)
 async def settings_page(request: Request, user: str = Depends(require_login_dep)):
-    return templates.TemplateResponse(request, "settings.html", _base_ctx(
+    return templates.TemplateResponse(
+        request,
+        "settings.html",
+        _base_ctx(
             request,
             admin_name=get_admin_username(),
             listen_host=get_setting("listen_host", "0.0.0.0"),
-            listen_port=get_setting("listen_port", "8080")),
+            listen_port=get_setting("listen_port", "8080"),
+        ),
     )
 
 
@@ -348,8 +388,6 @@ async def settings_title(request: Request, panel_title: str = Form(...), user: s
     _flash(request, "标题已保存", "ok")
     return RedirectResponse("/settings", status_code=303)
 
-
-# ---- public subscription (token auth) ----
 
 @app.get("/sub/{token}")
 async def subscription(token: str, format: str = "v2rayn", user: Optional[str] = None):
@@ -370,7 +408,6 @@ async def subscription(token: str, format: str = "v2rayn", user: Optional[str] =
             media_type="text/yaml; charset=utf-8",
             headers={"Content-Disposition": 'attachment; filename="clash.yaml"'},
         )
-    # default: v2rayN base64
     body = build_v2rayn_subscription(users, nodes)
     return PlainTextResponse(body)
 

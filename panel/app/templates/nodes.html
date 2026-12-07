@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>节点</h1>
-<p class="hint">添加海外 VPS 后，用 SSH 自动安装 Xray 并下发 VLESS + Reality + Vision 配置。公网节点不会使用无 TLS 的裸 TCP。</p>
+<p class="hint">一台 VPS 可同时启用多种协议（不同端口）。公网禁止裸 TCP；默认勾选 VLESS + Reality + Vision。需要证书的协议请补齐域名与证书后再部署。</p>
 
 <div class="card">
   <h2>添加节点</h2>
@@ -18,12 +18,51 @@
           <option value="key">私钥 PEM</option>
         </select>
       </div>
-      <div><label>公网端口</label><input name="public_port" type="number" value="443" /></div>
-      <div><label>SNI / serverName</label><input name="sni" value="www.microsoft.com" /></div>
+      <div><label>Reality SNI</label><input name="sni" value="www.microsoft.com" /></div>
       <div><label>Reality dest</label><input name="dest" value="www.microsoft.com:443" /></div>
     </div>
+
+    <h3>启用协议（可多选）</h3>
+    {% for p in all_protocols %}
+    <label style="display:flex;gap:10px;align-items:flex-start;margin:8px 0">
+      <input type="checkbox" name="protocols" value="{{ p.id }}" {% if p.id == 'vless_reality' %}checked{% endif %} style="width:auto;margin-top:4px" />
+      <span><b>{{ p.label }}</b><br/><span class="muted">{{ p.hint }}</span></span>
+    </label>
+    {% endfor %}
+
+    <h3>各协议端口</h3>
+    <div class="form-grid">
+      <div><label>VLESS Reality 端口</label><input name="public_port" type="number" value="443" /></div>
+      <div><label>Trojan Reality 端口</label><input name="port_trojan_reality" type="number" value="8443" /></div>
+      <div><label>Trojan TLS 端口</label><input name="port_trojan_tls" type="number" value="9443" /></div>
+      <div><label>Hysteria2 端口 (UDP)</label><input name="port_hysteria2" type="number" value="5678" /></div>
+      <div><label>VLESS WS+TLS 端口</label><input name="port_vless_ws_tls" type="number" value="2083" /></div>
+      <div><label>VLESS gRPC+TLS 端口</label><input name="port_vless_grpc_tls" type="number" value="2053" /></div>
+      <div><label>WS path</label><input name="ws_path" value="/ws" /></div>
+      <div><label>gRPC serviceName</label><input name="grpc_service_name" value="grpc" /></div>
+      <div><label>Hysteria2 密码（可留空自动生成）</label><input name="hysteria2_password" /></div>
+    </div>
+
+    <h3>TLS 证书（Trojan TLS / VLESS WS·gRPC 必填；Hysteria2 可选）</h3>
+    <div class="form-grid">
+      <div><label>TLS 域名</label><input name="tls_domain" placeholder="example.com" /></div>
+      <div>
+        <label>证书来源</label>
+        <select name="tls_cert_mode">
+          <option value="paste">粘贴 PEM</option>
+          <option value="path">使用 VPS 上已有文件</option>
+        </select>
+      </div>
+      <div><label>VPS 证书路径</label><input name="tls_cert_path" value="/usr/local/etc/xray/cert.pem" /></div>
+      <div><label>VPS 私钥路径</label><input name="tls_key_path" value="/usr/local/etc/xray/key.pem" /></div>
+    </div>
+    <label>证书 PEM（粘贴模式）</label>
+    <textarea name="tls_cert_pem" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+    <label>私钥 PEM（粘贴模式）</label>
+    <textarea name="tls_key_pem" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+
     <label>SSH 密码或私钥</label>
-    <textarea name="ssh_secret" placeholder="密码明文，或完整私钥 PEM。仅保存在本机 data/ 加密存储，不会进 Git。" required></textarea>
+    <textarea name="ssh_secret" required></textarea>
     <div class="row" style="margin-top:12px"><button type="submit">添加</button></div>
   </form>
 </div>
@@ -32,15 +71,15 @@
   <h2>节点列表</h2>
   <table class="table">
     <thead>
-      <tr><th>名称</th><th>地址</th><th>状态</th><th>端口</th><th>操作</th></tr>
+      <tr><th>名称</th><th>地址</th><th>协议</th><th>状态</th><th>操作</th></tr>
     </thead>
     <tbody>
       {% for n in nodes %}
       <tr>
         <td><a href="/nodes/{{ n.id }}">{{ n.name }}</a></td>
         <td>{{ n.host }}</td>
+        <td class="muted">{% for lab in n.protocol_labels %}{{ lab }}{% if not loop.last %}；{% endif %}{% endfor %}</td>
         <td><span class="badge {{ n.status }}">{{ n.status }}</span></td>
-        <td>{{ n.public_port }}</td>
         <td class="row">
           <a class="btn secondary" href="/nodes/{{ n.id }}">详情</a>
           <form method="post" action="/nodes/{{ n.id }}/provision"><button type="submit">自动部署</button></form>

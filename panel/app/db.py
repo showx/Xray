@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     host TEXT NOT NULL,
     ssh_port INTEGER NOT NULL DEFAULT 22,
     ssh_user TEXT NOT NULL DEFAULT 'root',
-    auth_type TEXT NOT NULL DEFAULT 'password', -- password | key
+    auth_type TEXT NOT NULL DEFAULT 'password',
     ssh_secret_enc TEXT NOT NULL DEFAULT '',
     public_port INTEGER NOT NULL DEFAULT 443,
     sni TEXT NOT NULL DEFAULT 'www.microsoft.com',
@@ -67,12 +67,27 @@ CREATE TABLE IF NOT EXISTS nodes (
     short_id TEXT NOT NULL DEFAULT '',
     private_key TEXT NOT NULL DEFAULT '',
     public_key TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'new', -- new | provisioning | ready | error | offline
+    status TEXT NOT NULL DEFAULT 'new',
     last_error TEXT NOT NULL DEFAULT '',
     last_synced_at TEXT NOT NULL DEFAULT '',
     provisioned_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
-    enabled INTEGER NOT NULL DEFAULT 1
+    enabled INTEGER NOT NULL DEFAULT 1,
+    protocols_json TEXT NOT NULL DEFAULT '["vless_reality"]',
+    port_trojan_reality INTEGER NOT NULL DEFAULT 8443,
+    port_trojan_tls INTEGER NOT NULL DEFAULT 9443,
+    port_hysteria2 INTEGER NOT NULL DEFAULT 5678,
+    port_vless_ws_tls INTEGER NOT NULL DEFAULT 2083,
+    port_vless_grpc_tls INTEGER NOT NULL DEFAULT 2053,
+    tls_domain TEXT NOT NULL DEFAULT '',
+    tls_cert_mode TEXT NOT NULL DEFAULT 'paste',
+    tls_cert_pem_enc TEXT NOT NULL DEFAULT '',
+    tls_key_pem_enc TEXT NOT NULL DEFAULT '',
+    tls_cert_path TEXT NOT NULL DEFAULT '/usr/local/etc/xray/cert.pem',
+    tls_key_path TEXT NOT NULL DEFAULT '/usr/local/etc/xray/key.pem',
+    ws_path TEXT NOT NULL DEFAULT '/ws',
+    grpc_service_name TEXT NOT NULL DEFAULT 'grpc',
+    hysteria2_password TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS node_logs (
@@ -85,7 +100,34 @@ CREATE TABLE IF NOT EXISTS node_logs (
 );
 """
 
+# 旧库升级：缺列则补上（已有 Reality 节点继续可用）
+_MIGRATE_COLUMNS = [
+    ("protocols_json", "TEXT NOT NULL DEFAULT '[\"vless_reality\"]'"),
+    ("port_trojan_reality", "INTEGER NOT NULL DEFAULT 8443"),
+    ("port_trojan_tls", "INTEGER NOT NULL DEFAULT 9443"),
+    ("port_hysteria2", "INTEGER NOT NULL DEFAULT 5678"),
+    ("port_vless_ws_tls", "INTEGER NOT NULL DEFAULT 2083"),
+    ("port_vless_grpc_tls", "INTEGER NOT NULL DEFAULT 2053"),
+    ("tls_domain", "TEXT NOT NULL DEFAULT ''"),
+    ("tls_cert_mode", "TEXT NOT NULL DEFAULT 'paste'"),
+    ("tls_cert_pem_enc", "TEXT NOT NULL DEFAULT ''"),
+    ("tls_key_pem_enc", "TEXT NOT NULL DEFAULT ''"),
+    ("tls_cert_path", "TEXT NOT NULL DEFAULT '/usr/local/etc/xray/cert.pem'"),
+    ("tls_key_path", "TEXT NOT NULL DEFAULT '/usr/local/etc/xray/key.pem'"),
+    ("ws_path", "TEXT NOT NULL DEFAULT '/ws'"),
+    ("grpc_service_name", "TEXT NOT NULL DEFAULT 'grpc'"),
+    ("hysteria2_password", "TEXT NOT NULL DEFAULT ''"),
+]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(nodes)").fetchall()}
+    for name, decl in _MIGRATE_COLUMNS:
+        if name not in cols:
+            conn.execute(f"ALTER TABLE nodes ADD COLUMN {name} {decl}")
+
 
 def init_db() -> None:
     with db() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
