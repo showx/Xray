@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:60px auto">
+  <h1>登录</h1>
+  <p class="hint">Xray 集群控制面板。未登录无法访问管理功能。</p>
+  <form method="post" action="/login">
+    <label>用户名</label>
+    <input name="username" required />
+    <label>密码</label>
+    <input type="password" name="password" required />
+    <div style="margin-top:16px"><button type="submit">登录</button></div>
+  </form>
+</div>
+{% endblock %}

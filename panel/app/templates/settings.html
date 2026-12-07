@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>设置</h1>
+
+<div class="card">
+  <h2>订阅</h2>
+  <p class="hint">当前令牌仅保存在本机 data/。公开仓库不会包含它。</p>
+  <div class="code">v2rayN：{{ public_base }}/sub/{{ sub_token }}?format=v2rayn
+
+Clash Meta：{{ public_base }}/sub/{{ sub_token }}?format=clash
+
+按账号过滤（可选）：&user=账号名或UUID</div>
+  <form method="post" action="/settings/rotate-sub-token" style="margin-top:12px">
+    <button class="danger" type="submit" onclick="return confirm('轮换后旧订阅地址立即失效，确定？')">轮换订阅令牌</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>面板标题</h2>
+  <form method="post" action="/settings/title">
+    <input name="panel_title" value="{{ panel_title }}" />
+    <div style="margin-top:12px"><button type="submit">保存</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>安全建议</h2>
+  <ul class="hint">
+    <li>推荐把本面板跑在一台海外 VPS 上，再用域名 + HTTPS 反代；家里电脑在国内通常在 NAT 后，不适合直接做公网入口。</li>
+    <li>SSH 密码/私钥只存在本地加密文件，不要提交 panel/data/。</li>
+    <li>不要开放未认证的 SOCKS、Xray Stats API 或管理端口。</li>
+    <li>公网节点默认 VLESS + Reality + Vision；局域网 Windows 管理器仍可继续用现有裸 VLESS。</li>
+  </ul>
+  <p class="muted">当前管理员：{{ admin_name }}</p>
+</div>
+{% endblock %}

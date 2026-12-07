@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>账号</h1>
+<p class="hint">账号 UUID 会同步到所有已部署节点。客户端用订阅或分享链接接入；面板不会解密用户访问的网站内容。</p>
+
+<div class="card">
+  <h2>新建账号</h2>
+  <form method="post" action="/users/create">
+    <div class="form-grid">
+      <div><label>名称</label><input name="name" required /></div>
+      <div><label>备注</label><input name="remark" /></div>
+      <div><label>UUID（可留空自动生成）</label><input name="uuid_value" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button type="submit">创建</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>账号列表</h2>
+  {% for u in users %}
+  <form method="post" action="/users/{{ u.id }}/update" class="card" style="background:#121a27">
+    <div class="form-grid">
+      <div><label>名称</label><input name="name" value="{{ u.name }}" /></div>
+      <div><label>备注</label><input name="remark" value="{{ u.remark }}" /></div>
+      <div>
+        <label>启用</label>
+        <select name="enabled">
+          <option value="1" {% if u.enabled %}selected{% endif %}>是</option>
+          <option value="" {% if not u.enabled %}selected{% endif %}>否</option>
+        </select>
+      </div>
+    </div>
+    <p class="code">UUID: {{ u.uuid }}</p>
+    <div class="row">
+      <button type="submit">保存</button>
+      <button class="danger" formaction="/users/{{ u.id }}/delete" formmethod="post" onclick="return confirm('删除该账号？')">删除</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="muted">还没有账号</p>
+  {% endfor %}
+</div>
+{% endblock %}

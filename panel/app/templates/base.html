@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ panel_title }}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  {% if user %}
+  <div class="nav">
+    <div class="brand">{{ panel_title }}</div>
+    <a href="/">概览</a>
+    <a href="/nodes">节点</a>
+    <a href="/users">账号</a>
+    <a href="/settings">设置</a>
+    <form method="post" action="/logout" style="margin:0"><button class="secondary" type="submit">退出</button></form>
+  </div>
+  {% endif %}
+  <div class="wrap">
+    {% if flash %}
+      <div class="flash {{ flash.level }}">{{ flash.message }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+    <footer>
+      控制面只管理节点与订阅；外网用户流量直连各 VPS，不经过本面板所在机器中转。
+      不要把管理界面暴露到未认证的公网，建议反代并开启 HTTPS。
+    </footer>
+  </div>
+</body>
+</html>

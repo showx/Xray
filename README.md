@@ -46,6 +46,16 @@ Windows 桌面程序，用来在本机运行 [Xray-core](https://github.com/XTLS
 - 访问记录只记录目标域名或 IP，不记录网页内容，也不解密 HTTPS
 - 不要把 `accounts.json`、`config.json`、日志和统计文件提交到 Git（已在 `.gitignore` 中排除）
 
+## 集群面板（整合版）
+
+仓库新增 `panel/` 目录：用 Web 界面管理多台**海外 VPS** 上的 Xray 节点（SSH 自动部署、账号同步、统一订阅）。
+
+- 公网节点默认使用 **VLESS + Reality + Vision**
+- 外网用户流量直连各 VPS，**不经过**家里的 Windows 中转
+- 本仓库根目录的 Windows 程序仍用于**局域网**场景，两者可同时使用
+
+详细说明与启动方式见 [panel/README.md](panel/README.md)。
+
 ## 许可证
 
 本项目采用 MIT 许可证，见 [LICENSE](LICENSE)。二维码功能使用 [QRCoder](https://github.com/codebude/QRCoder)（MIT），见 `LICENSE-QRCoder.txt`。Xray-core 本身请遵循其官方许可证。

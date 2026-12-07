@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>节点</h1>
+<p class="hint">添加海外 VPS 后，用 SSH 自动安装 Xray 并下发 VLESS + Reality + Vision 配置。公网节点不会使用无 TLS 的裸 TCP。</p>
+
+<div class="card">
+  <h2>添加节点</h2>
+  <form method="post" action="/nodes/create">
+    <div class="form-grid">
+      <div><label>名称</label><input name="name" placeholder="例如 美西-1" required /></div>
+      <div><label>公网 IP / 域名</label><input name="host" required /></div>
+      <div><label>SSH 端口</label><input name="ssh_port" type="number" value="22" /></div>
+      <div><label>SSH 用户</label><input name="ssh_user" value="root" /></div>
+      <div>
+        <label>认证方式</label>
+        <select name="auth_type">
+          <option value="password">密码</option>
+          <option value="key">私钥 PEM</option>
+        </select>
+      </div>
+      <div><label>公网端口</label><input name="public_port" type="number" value="443" /></div>
+      <div><label>SNI / serverName</label><input name="sni" value="www.microsoft.com" /></div>
+      <div><label>Reality dest</label><input name="dest" value="www.microsoft.com:443" /></div>
+    </div>
+    <label>SSH 密码或私钥</label>
+    <textarea name="ssh_secret" placeholder="密码明文，或完整私钥 PEM。仅保存在本机 data/ 加密存储，不会进 Git。" required></textarea>
+    <div class="row" style="margin-top:12px"><button type="submit">添加</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>节点列表</h2>
+  <table class="table">
+    <thead>
+      <tr><th>名称</th><th>地址</th><th>状态</th><th>端口</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+      {% for n in nodes %}
+      <tr>
+        <td><a href="/nodes/{{ n.id }}">{{ n.name }}</a></td>
+        <td>{{ n.host }}</td>
+        <td><span class="badge {{ n.status }}">{{ n.status }}</span></td>
+        <td>{{ n.public_port }}</td>
+        <td class="row">
+          <a class="btn secondary" href="/nodes/{{ n.id }}">详情</a>
+          <form method="post" action="/nodes/{{ n.id }}/provision"><button type="submit">自动部署</button></form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">还没有节点</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
