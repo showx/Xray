@@ -26,3 +26,10 @@ backups/
 Thumbs.db
 .vs/
 .vscode/
+
+# Cluster panel runtime
+panel/.venv/
+panel/data/
+panel/**/__pycache__/
+panel/*.log
+panel/.env

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/nodes">← 返回节点列表</a></p>
+<h1>{{ node.name }}</h1>
+<p>
+  <span class="badge {{ node.status }}">{{ node.status }}</span>
+  <span class="muted">{{ node.host }}:{{ node.public_port }}</span>
+</p>
+{% if node.last_error %}<div class="flash error">{{ node.last_error }}</div>{% endif %}
+
+<div class="row" style="margin:12px 0">
+  <form method="post" action="/nodes/{{ node.id }}/provision"><button type="submit">自动部署 / 重装配置</button></form>
+  <form method="post" action="/nodes/{{ node.id }}/sync"><button class="secondary" type="submit">同步账号</button></form>
+  <form method="post" action="/nodes/{{ node.id }}/check"><button class="secondary" type="submit">在线检测</button></form>
+  <form method="post" action="/nodes/{{ node.id }}/delete" onsubmit="return confirm('确定删除该节点记录？远端 Xray 不会自动卸载。')">
+    <button class="danger" type="submit">删除记录</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>编辑</h2>
+  <form method="post" action="/nodes/{{ node.id }}/update">
+    <div class="form-grid">
+      <div><label>名称</label><input name="name" value="{{ node.name }}" required /></div>
+      <div><label>公网 IP / 域名</label><input name="host" value="{{ node.host }}" required /></div>
+      <div><label>SSH 端口</label><input name="ssh_port" type="number" value="{{ node.ssh_port }}" /></div>
+      <div><label>SSH 用户</label><input name="ssh_user" value="{{ node.ssh_user }}" /></div>
+      <div>
+        <label>认证方式</label>
+        <select name="auth_type">
+          <option value="password" {% if node.auth_type == 'password' %}selected{% endif %}>密码</option>
+          <option value="key" {% if node.auth_type == 'key' %}selected{% endif %}>私钥 PEM</option>
+        </select>
+      </div>
+      <div><label>公网端口</label><input name="public_port" type="number" value="{{ node.public_port }}" /></div>
+      <div><label>SNI</label><input name="sni" value="{{ node.sni }}" /></div>
+      <div><label>dest</label><input name="dest" value="{{ node.dest }}" /></div>
+      <div>
+        <label>启用</label>
+        <select name="enabled">
+          <option value="1" {% if node.enabled %}selected{% endif %}>是</option>
+          <option value="" {% if not node.enabled %}selected{% endif %}>否</option>
+        </select>
+      </div>
+    </div>
+    <label>SSH 密码或私钥（留空表示不修改）</label>
+    <textarea name="ssh_secret" placeholder="留空则保留原密钥"></textarea>
+    <div class="row" style="margin-top:12px"><button type="submit">保存</button></div>
+  </form>
+</div>
+
+{% if node.public_key %}
+<div class="card">
+  <h2>Reality 参数</h2>
+  <div class="code">publicKey: {{ node.public_key }}
+shortId: {{ node.short_id }}
+sni: {{ node.sni }}
+dest: {{ node.dest }}</div>
+</div>
+{% endif %}
+
+{% if links %}
+<div class="card">
+  <h2>本节点分享链接</h2>
+  {% for item in links %}
+    <p class="muted">{{ item.user }}</p>
+    <div class="code">{{ item.link }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>部署日志</h2>
+  {% for log in logs %}
+    <div class="hint">[{{ log.created_at }}] {{ log.level }} — {{ log.message }}</div>
+  {% else %}
+    <p class="muted">暂无日志</p>
+  {% endfor %}
+</div>
+{% endblock %}

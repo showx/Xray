@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>概览</h1>
+<div class="grid">
+  <div class="card"><div class="muted">节点总数</div><div class="stat">{{ stats.nodes }}</div></div>
+  <div class="card"><div class="muted">已就绪</div><div class="stat">{{ stats.ready }}</div></div>
+  <div class="card"><div class="muted">账号数</div><div class="stat">{{ stats.users }}</div></div>
+</div>
+
+<div class="card">
+  <h2>架构说明</h2>
+  <p class="hint">
+    <b>控制面</b>：本面板（可跑在一台海外 VPS，或经内网穿透后从家里电脑访问）。负责节点清单、SSH 自动部署、账号 UUID、订阅地址。<br/>
+    <b>数据面</b>：各海外 VPS 上的 Xray（默认 VLESS + Reality + Vision）。客户端流量直达对应 VPS，不经过控制面机器中转。<br/>
+    家里的 Windows 局域网管理器仍然只管局域网；本面板是海外集群的集中控制入口。
+  </p>
+</div>
+
+<div class="card">
+  <h2>订阅地址</h2>
+  <p class="hint">把下面地址导入 v2rayN 或 Clash Meta。轮换令牌后旧地址会失效。</p>
+  <div class="code">v2rayN：{{ public_base }}/sub/{{ sub_token }}?format=v2rayn
+
+Clash Meta：{{ public_base }}/sub/{{ sub_token }}?format=clash</div>
+</div>
+{% endblock %}

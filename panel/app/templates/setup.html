@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:480px;margin:60px auto">
+  <h1>初始化管理员</h1>
+  <p class="hint">首次启动需要创建管理员账号。密码至少 8 位，请妥善保存。</p>
+  <form method="post" action="/setup">
+    <label>用户名</label>
+    <input name="username" required />
+    <label>密码</label>
+    <input type="password" name="password" required minlength="8" />
+    <label>确认密码</label>
+    <input type="password" name="password2" required minlength="8" />
+    <div style="margin-top:16px"><button type="submit">创建并进入</button></div>
+  </form>
+</div>
+{% endblock %}
