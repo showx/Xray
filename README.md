@@ -48,7 +48,7 @@ Windows 桌面程序，用来在本机运行 [Xray-core](https://github.com/XTLS
 
 ## 集群面板（整合版）
 
-仓库新增 `panel/` 目录：用 Web 界面管理多台**海外 VPS** 上的 Xray 节点（SSH 自动部署、账号同步、统一订阅）。
+`panel/` 使用 Go、Vue 3 和 SQLite，集中管理多台 VPS 的 Xray / Hysteria2 节点，提供 SSH 部署、账号同步和每账号独立订阅。
 
 - 公网节点可多选协议（默认 **VLESS + Reality + Vision**，另支持 Trojan Reality/TLS、Hysteria2、VLESS WS/gRPC+TLS）
 - 外网用户流量直连各 VPS，**不经过**家里的 Windows 中转

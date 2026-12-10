@@ -6,3 +6,5 @@ data/
 .env
 *.log
 .pytest_cache/
+web/node_modules/
+bin/
